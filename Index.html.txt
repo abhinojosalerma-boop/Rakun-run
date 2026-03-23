@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>raKun Run</title>
+<style>
+body {
+  margin: 0;
+  background: white;
+  font-family: monospace;
+  text-align: center;
+}
+canvas {
+  background: #fff;
+  display: block;
+  margin: auto;
+}
+#startScreen {
+  position: absolute;
+  width: 100%;
+  top: 120px;
+}
+button {
+  padding: 10px 20px;
+  font-size: 16px;
+}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>🦝 raKun Run</h1>
+  <p>Salta los cafés ☕</p>
+  <button onclick="startGame()">JUGAR</button>
+</div>
+
+<canvas id="game" width="800" height="300"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let running = false;
+
+let raccoon = {
+  x: 60,
+  y: 200,
+  w: 40,
+  h: 40,
+  vy: 0,
+  jumping: false,
+  frame: 0
+};
+
+let gravity = 0.8;
+let obstacles = [];
+let trash = [];
+let speed = 5;
+let score = 0;
+let frameCount = 0;
+
+function startGame() {
+  document.getElementById("startScreen").style.display = "none";
+  running = true;
+}
+
+document.addEventListener("keydown", jump);
+document.addEventListener("touchstart", jump);
+
+function jump() {
+  if (!raccoon.jumping && running) {
+    raccoon.vy = -12;
+    raccoon.jumping = true;
+  }
+}
+
+function spawnObstacle() {
+  obstacles.push({
+    x: canvas.width,
+    y: 210,
+    w: 25,
+    h: 35
+  });
+}
+
+function spawnTrash() {
+  trash.push({
+    x: canvas.width,
+    y: 205,
+    w: 30,
+    h: 35
+  });
+}
+
+function update() {
+  if (!running) return;
+
+  frameCount++;
+
+  raccoon.y += raccoon.vy;
+  raccoon.vy += gravity;
+
+  if (raccoon.y >= 200) {
+    raccoon.y = 200;
+    raccoon.jumping = false;
+  }
+
+  if (frameCount % 90 === 0) spawnObstacle();
+  if (frameCount % 200 === 0) spawnTrash();
+
+  obstacles.forEach(o => o.x -= speed);
+  trash.forEach(t => t.x -= speed * 0.6);
+
+  // dificultad progresiva
+  if (frameCount % 500 === 0) speed += 0.5;
+
+  // colisiones
+  obstacles.forEach(o => {
+    if (
+      raccoon.x < o.x + o.w &&
+      raccoon.x + raccoon.w > o.x &&
+      raccoon.y < o.y + o.h &&
+      raccoon.y + raccoon.h > o.y
+    ) {
+      running = false;
+      setTimeout(() => {
+        alert("☕ Puntos: " + score);
+        location.reload();
+      }, 100);
+    }
+  });
+
+  obstacles = obstacles.filter(o => o.x > -50);
+  trash = trash.filter(t => t.x > -50);
+
+  score++;
+}
+
+function drawRaccoon() {
+  // animación simple (2 frames)
+  if (frameCount % 10 === 0) raccoon.frame++;
+
+  ctx.fillStyle = "black";
+
+  if (raccoon.jumping) {
+    ctx.fillRect(raccoon.x, raccoon.y, 40, 40);
+  } else {
+    if (raccoon.frame % 2 === 0) {
+      ctx.fillRect(raccoon.x, raccoon.y, 40, 40);
+    } else {
+      ctx.fillRect(raccoon.x, raccoon.y + 2, 40, 38);
+    }
+  }
+
+  // sombra
+  ctx.fillStyle = "gray";
+  ctx.fillRect(raccoon.x + 5, 240, 30, 5);
+}
+
+function drawCup(o) {
+  ctx.strokeRect(o.x, o.y, o.w, o.h);
+  ctx.fillRect(o.x + 5, o.y + 10, 15, 10);
+}
+
+function drawTrash(t) {
+  ctx.strokeRect(t.x, t.y, t.w, t.h);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // piso
+  ctx.beginPath();
+  ctx.moveTo(0, 240);
+  ctx.lineTo(canvas.width, 240);
+  ctx.stroke();
+
+  drawRaccoon();
+
+  obstacles.forEach(drawCup);
+  trash.forEach(drawTrash);
+
+  ctx.fillText("☕ " + score, 700, 30);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
